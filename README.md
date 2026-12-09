@@ -4,7 +4,22 @@ Sprite Zdog is an optional add-on for Sprite that draws characters made with
 Zdog, a small 3D drawing library. It includes a mushroom and tools for making
 your own character.
 
-![The shipped mushroom character rendered by Sprite Zdog](docs/media/readme-mushroom.png)
+![The shipped mushroom character drawn by Sprite Zdog in eight looks: plain, pencil, manga, riso, halftone, blueprint, CRT and watercolor](docs/media/readme-mushroom.png)
+
+Sprite's `renderStyle` prop switches the same mushroom between the eight looks
+
+## Why use it
+
+- Ready-made characters: a mushroom, a cat and a burger, loaded on demand with
+  no remote assets.
+- A drop-in renderer for Sprite: set `src={{ local: "mushroom" }}` and an
+  `activity` such as `thinking`.
+- Eight looks for free: Sprite's `renderStyle` redraws any character in the
+  styles pictured above.
+- Make your own: author a portable character document with `./author` and
+  `./portable`.
+- Validate without drawing: `./catalog` and `./avatar` check avatars without
+  loading the Canvas renderer. above.
 
 ## Quick start
 
@@ -14,8 +29,8 @@ Install it:
 npm install @fungi.computer/sprite-zdog
 ```
 
-This illustrative example installs the bundled mushroom as a local character and
-renders it with the Sprite React component:
+This installs the bundled mushroom as a local character and renders it with the
+Sprite React component:
 
 ```tsx
 import { createSprite } from "@fungi.computer/sprite";
@@ -88,8 +103,8 @@ avatar validation and derivation without importing the Canvas renderer.
 
 The package root exports the Zdog renderer as the default export. To render a
 served character document whose `renderer` is `zdog`, register it with Sprite.
-This illustrative configuration uses `assetPolicy` as the host's configured
-Sprite asset policy:
+This configuration uses `assetPolicy` as the host's configured Sprite asset
+policy:
 
 ```ts
 const service = createSprite({
