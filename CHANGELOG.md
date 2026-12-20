@@ -1,5 +1,16 @@
 # @fungi.computer/sprite-zdog
 
+## 0.3.5
+
+### Patch Changes
+
+- Changes since 0.3.4:
+
+  - fix(tooling): pack each package once for every stranger proof
+
+- Updated dependencies
+  - @fungi.computer/sprite@0.2.5
+
 ## 0.3.4
 
 ### Patch Changes
