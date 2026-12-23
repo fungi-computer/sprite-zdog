@@ -1,5 +1,12 @@
 # @fungi.computer/sprite-zdog
 
+## 0.3.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @fungi.computer/sprite@0.2.6
+
 ## 0.3.5
 
 ### Patch Changes
