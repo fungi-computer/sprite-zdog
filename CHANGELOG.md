@@ -1,5 +1,13 @@
 # @fungi.computer/sprite-zdog
 
+## 0.3.7
+
+### Patch Changes
+
+- Changes since 0.3.6:
+
+  - perf(oyster): load browser and web tools on first use
+
 ## 0.3.6
 
 ### Patch Changes
