@@ -6,6 +6,6 @@ export default defineConfig({
     ...hangLimits,
     environment: "node",
     include: ["src/**/*.test.ts"],
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: [...hangLimits.setupFiles, "./vitest.setup.ts"],
   },
 });

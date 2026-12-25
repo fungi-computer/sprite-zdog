@@ -1,5 +1,16 @@
 # @fungi.computer/sprite-zdog
 
+## 0.3.8
+
+### Patch Changes
+
+- Changes since 0.3.7:
+
+  - fix(sprite-zdog): fix a broken sentence and links in the README
+
+- Updated dependencies
+  - @fungi.computer/sprite@0.2.7
+
 ## 0.3.7
 
 ### Patch Changes

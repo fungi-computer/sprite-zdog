@@ -19,7 +19,7 @@ Sprite's `renderStyle` prop switches the same mushroom between the eight looks
 - Make your own: author a portable character document with `./author` and
   `./portable`.
 - Validate without drawing: `./catalog` and `./avatar` check avatars without
-  loading the Canvas renderer. above.
+  loading the Canvas renderer.
 
 ## Quick start
 
@@ -80,7 +80,7 @@ See Limits and errors.
 
 Sprite Zdog is an optional Canvas renderer for characters built with Zdog. It
 also provides built-in characters and tools for authoring a portable character
-document that [Sprite](../sprite/README.md) can load.
+document that [Sprite](https://github.com/fungi-computer/sprite) can load.
 
 ## Install or set up
 
@@ -89,11 +89,11 @@ npm install @fungi.computer/sprite-zdog
 ```
 
 The package ships ESM only and depends on Effect, Zod, `animejs`, `zdog`, and
-[Sprite](../sprite/README.md) at runtime. Add it only to a host that already
-uses Sprite and renders with Zdog. The parent Sprite host still owns the player
-and asset policy. The root entrypoint exports the Zdog renderer. `./author` and
-`./portable` support scene authoring. `./builtins` (and the individual
-`./builtins/base`, `./builtins/mushroom`, `./builtins/cat`, and
+[Sprite](https://github.com/fungi-computer/sprite) at runtime. Add it only to a
+host that already uses Sprite and renders with Zdog. The parent Sprite host
+still owns the player and asset policy. The root entrypoint exports the Zdog
+renderer. `./author` and `./portable` support scene authoring. `./builtins` (and
+the individual `./builtins/base`, `./builtins/mushroom`, `./builtins/cat`, and
 `./builtins/burger` subpaths) expose the bundled authoring definitions.
 `./mushroom`, `./cat` and `./burger` provide ready-to-load local characters,
 each with its document and renderer. `./catalog` and `./avatar` provide pure
