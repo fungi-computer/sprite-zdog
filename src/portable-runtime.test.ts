@@ -353,3 +353,75 @@ it("keeps an externally timed speaking head off the browser animation loop", asy
   expect(request.mock.calls.length).toBe(requests);
   await player.dispose();
 });
+
+it("asks for no frames off screen, or at rest with nothing to play", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  let see: ((onScreen: boolean) => void) | undefined;
+  class TestIntersectionObserver {
+    constructor(callback: IntersectionObserverCallback) {
+      see = (isIntersecting) => {
+        // SAFETY: The renderer reads only whether its canvas intersects.
+        callback(
+          [{ isIntersecting } as IntersectionObserverEntry],
+          {} as IntersectionObserver,
+        );
+      };
+    }
+    observe() {
+      /* The test delivers each observation explicitly. */
+    }
+    disconnect() {
+      /* Scope cleanup owns it. */
+    }
+  }
+  vi.stubGlobal("IntersectionObserver", TestIntersectionObserver);
+  let waiting = 0;
+  vi.spyOn(window, "requestAnimationFrame").mockImplementation(
+    () => (waiting += 1),
+  );
+  vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {
+    waiting -= 1;
+  });
+  const player = createSprite({
+    characters: {
+      mushroom: () =>
+        Promise.resolve({
+          document: toCharacter(mushroom),
+          render: renderZdog,
+        }),
+    },
+  }).mount(window.document.createElement("div"));
+  player.set({ src: { local: "mushroom" }, performance: { hold: "work" } });
+  await vi.waitFor(() => {
+    expect(player.state.status).toBe("ready");
+  });
+  expect(waiting).toBe(1);
+  see?.(false);
+  expect(waiting).toBe(0);
+  player.set({
+    src: { local: "mushroom" },
+    performance: { hold: "need", gesture: { name: "perk", mirror: false } },
+  });
+  expect(waiting).toBe(0);
+  see?.(true);
+  expect(waiting).toBe(1);
+  await player.dispose();
+});
+
+it("refuses a performance it does not know", async () => {
+  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
+  const player = createSprite({
+    characters: {
+      mushroom: () =>
+        Promise.resolve({
+          document: toCharacter(mushroom),
+          render: renderZdog,
+        }),
+    },
+  }).mount(window.document.createElement("div"));
+  player.set({ src: { local: "mushroom" }, performance: { hold: "bounce" } });
+  await vi.waitFor(() => {
+    expect(player.state.status).toBe("error");
+  });
+  await player.dispose();
+});

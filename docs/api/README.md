@@ -8,13 +8,14 @@
 
 ## Modules
 
-| Module                  | Description |
-| ----------------------- | ----------- |
-| [author](author.md)     | -           |
-| [avatar](avatar.md)     | -           |
-| [burger](burger.md)     | -           |
-| [cat](cat.md)           | -           |
-| [catalog](catalog.md)   | -           |
-| [index](index.md)       | -           |
-| [mushroom](mushroom.md) | -           |
-| [portable](portable.md) | -           |
+| Module                        | Description                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| [author](author.md)           | -                                                                                                                                    |
+| [avatar](avatar.md)           | -                                                                                                                                    |
+| [burger](burger.md)           | -                                                                                                                                    |
+| [cat](cat.md)                 | -                                                                                                                                    |
+| [catalog](catalog.md)         | -                                                                                                                                    |
+| [index](index.md)             | -                                                                                                                                    |
+| [mushroom](mushroom.md)       | -                                                                                                                                    |
+| [performance](performance.md) | What a host may ask a drawn face to do: hold a pose, and play one small gesture over it. Data only: importing this never loads Zdog. |
+| [portable](portable.md)       | -                                                                                                                                    |

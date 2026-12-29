@@ -10,7 +10,8 @@
     "src/cat.ts",
     "src/burger.ts",
     "src/avatar.ts",
-    "src/catalog.ts"
+    "src/catalog.ts",
+    "src/performance.ts"
   ],
   "tsconfig": "tsconfig.json",
   "out": "docs/api",

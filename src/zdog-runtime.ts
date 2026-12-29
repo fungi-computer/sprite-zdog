@@ -7,6 +7,8 @@ import {
 import * as Zdog from "zdog";
 
 import type { ZdogDocument } from "./document.js";
+import type { FacePerformance } from "./performance.js";
+import { FacePerformer } from "./performer.js";
 import { colorKeyFromValue } from "./palette.js";
 
 type ActivitySpec = ZdogDocument["activities"][string];
@@ -29,16 +31,15 @@ type SceneIndex = {
   readonly expressions: ZdogDocument["expressions"];
 };
 
-type RendererPresentation = {
+export type RendererPresentation = {
   readonly activity: string;
   readonly expression: string;
+  /** Owns the motion while present; absent, the activity's own motion plays. */
+  readonly performance?: FacePerformance | undefined;
 };
 
 export type SpriteRenderer = {
-  present(presentation: {
-    readonly activity: string;
-    readonly expression: string;
-  }): void;
+  present(presentation: RendererPresentation): void;
   setPalette(palette: Readonly<Record<string, string>>): void;
   pause(paused: boolean): void;
   tick(timestamp: number): boolean;
@@ -133,6 +134,25 @@ const STANDARD_ACTIVITY_DEFAULTS: ActivityDefaults = new Map([
 // Keep camera framing renderer-owned so every host scales the same scene rather
 // than learning a private Zdog camera knob.
 const SPRITE_REFERENCE_CSS_SIZE = 48;
+
+/** The foot a face stretches from, in reference units below the centre. */
+const FOOT = 18;
+/** The characters stand high in their box; a moving face needs headroom. */
+const HEADROOM = 1.7;
+/** Eyelids this far down draw the character's own shut eyes. */
+const SHUT = 0.75;
+
+/**
+ * What moves on its own over each character's head: the axis that leans it as a
+ * tilt leans the head, and how far. A dome is built lying on its back; ears are
+ * small, so they go further.
+ */
+const crowns = [
+  { name: "cap.hemisphere", axis: "y", lean: -1 },
+  { name: "top-bun", axis: "y", lean: -1 },
+  { name: "ear.left", axis: "z", lean: 2 },
+  { name: "ear.right", axis: "z", lean: 2 },
+] as const;
 
 const framingZoom = (width: number, height: number): number =>
   Math.min(width, height) / SPRITE_REFERENCE_CSS_SIZE;
@@ -275,6 +295,10 @@ class ZdogSpriteRenderer implements SpriteRenderer {
   private animationTween: Timeline | null = null;
   private mouthCycleTimeline: Timer | null = null;
   private entryTween: Timeline | null = null;
+  private readonly performer: FacePerformer;
+  private shownAs: Omit<RendererPresentation, "performance"> | undefined;
+  private restingMouth: string | undefined;
+  private restingEyes: string | undefined;
   private mouseX = 0;
   private mouseY = 0;
   private mouseInfluence = 1;
@@ -334,6 +358,18 @@ class ZdogSpriteRenderer implements SpriteRenderer {
     this.animationPivot = new Zdog.Group({ addTo: this.avatar });
     this.createScene(this.internals.root, this.animationPivot);
     this.indexVariants();
+    this.performer = new FacePerformer(() => {
+      this.dirty = true;
+      this.onInvalidate();
+    });
+    // Drawn after the camera is set: the whole face stretches from its foot.
+    this.illustration.onPrerender = (context) => {
+      if (!this.performer.performing) return;
+      const { stretch } = this.performer.pose();
+      context.translate(0, FOOT + HEADROOM);
+      context.scale(1 / (1 + stretch), 1 + stretch);
+      context.translate(0, -FOOT);
+    };
 
     this.mouseListener = (event) => {
       this.onMouseMove(event);
@@ -366,6 +402,22 @@ class ZdogSpriteRenderer implements SpriteRenderer {
       !STANDARD_ACTIVITY_DEFAULTS.has(presentation.activity)
     )
       throw new Error(`Unknown Sprite activity: ${presentation.activity}`);
+    const performed = this.performer.performing;
+    this.performer.perform(presentation.performance);
+    const continued = performed && this.performer.performing;
+    const { activity: activityName, expression: expressionName } = presentation;
+    // A new gesture or pose alone leaves the face as it is.
+    if (
+      continued &&
+      this.shownAs?.activity === activityName &&
+      this.shownAs.expression === expressionName
+    ) {
+      this.dirty = true;
+      return;
+    }
+    if (continued && this.shownAs?.expression !== expressionName)
+      this.performer.changeExpression();
+    this.shownAs = { activity: activityName, expression: expressionName };
     this.stopAnimations();
     const activity = this.activitySpec(presentation.activity);
     const expression = this.internals.expressions[presentation.expression];
@@ -375,11 +427,14 @@ class ZdogSpriteRenderer implements SpriteRenderer {
       this.internals.expressions[effectiveExpression] ?? expression;
     this.mouseInfluence = activity.mouseInfluence ?? 1;
     this.applyVariants(effective, activity.geometry);
-    this.resetPivot();
-    if (activity.motion) this.startMotion(activity.motion, true);
-    if (effective?.motion) this.startMotion(effective.motion, false);
-    if (activity.mouthCycle && this.internals.variants.get("mouth")?.size)
-      this.startMouthCycle(activity.mouthCycle, effective);
+    if (!continued) this.resetPivot();
+    if (!this.performer.performing) {
+      if (performed) this.pose();
+      if (activity.motion) this.startMotion(activity.motion, true);
+      if (effective?.motion) this.startMotion(effective.motion, false);
+      if (activity.mouthCycle && this.internals.variants.get("mouth")?.size)
+        this.startMouthCycle(activity.mouthCycle, effective);
+    }
     this.dirty = true;
     this.pause(this.paused);
   }
@@ -416,6 +471,8 @@ class ZdogSpriteRenderer implements SpriteRenderer {
 
   pause(paused: boolean): void {
     this.paused = paused;
+    if (paused && this.performer.active) this.dirty = true;
+    this.performer.pause(paused);
     for (const tween of [
       this.animationTween,
       this.mouthCycleTimeline,
@@ -446,9 +503,15 @@ class ZdogSpriteRenderer implements SpriteRenderer {
     if (!this.illustration.ctx) return false;
     const activeTween = this.hasActiveTween();
     const wantsRender = this.dirty || activeTween || this.mouseNeedsRender();
-    if (wantsRender && timestamp - this.lastRenderTime >= 1000 / 24) {
+    // A breath moves under a pixel a second: half the frames show the same.
+    const breathing =
+      this.performer.active &&
+      !this.performer.gesturing &&
+      !this.mouseNeedsRender();
+    const frameMs = 1000 / (breathing ? 12 : 24);
+    if (wantsRender && timestamp - this.lastRenderTime >= frameMs) {
       this.updateMouseTracking();
-      this.illustration.updateRenderGraph();
+      this.draw();
       this.lastRenderTime = timestamp;
       this.dirty = false;
     }
@@ -457,7 +520,7 @@ class ZdogSpriteRenderer implements SpriteRenderer {
 
   renderStill(): void {
     if (this.destroyed || !this.dirty || !this.illustration.ctx) return;
-    this.illustration.updateRenderGraph();
+    this.draw();
     this.dirty = false;
   }
 
@@ -483,11 +546,53 @@ class ZdogSpriteRenderer implements SpriteRenderer {
       throw new Error("Sprite instance has already been destroyed");
     this.destroyed = true;
     this.stopAnimations();
+    this.performer.settle();
     this.view?.removeEventListener("mousemove", this.mouseListener);
     this.resizeObserver.disconnect();
     const context = this.target.getContext("2d");
     if (context) context.clearRect(0, 0, this.target.width, this.target.height);
     this.restoreCanvasAttributes();
+  }
+
+  private draw(): void {
+    if (this.performer.performing) this.pose();
+    this.illustration.updateRenderGraph();
+  }
+
+  /** Move the scene to the performer's offsets; all zero, it is as authored. */
+  private pose(): void {
+    const pose = this.performer.pose();
+    Object.assign(this.animationPivot.rotate, {
+      x: -pose.nod,
+      y: -pose.turn,
+      z: pose.tilt,
+    });
+    Object.assign(this.animationPivot.translate, { x: 0, y: -pose.rise, z: 0 });
+    const shut =
+      pose.lids > SHUT && this.variantItems.get("eyes")?.has("sleepy");
+    const eyes = this.named("eyes");
+    if (eyes) {
+      const { translate } = eyes.node.options;
+      eyes.item.translate.x = (translate?.x ?? 0) + pose.lookX;
+      eyes.item.translate.y = (translate?.y ?? 0) + pose.lookY;
+      eyes.item.scale.y = shut ? 1 : 1 - pose.lids;
+    }
+    if (this.restingEyes !== undefined)
+      this.showVariant("eyes", shut ? "sleepy" : this.restingEyes);
+    for (const { name, axis, lean } of crowns) {
+      const crown = this.named(name);
+      if (crown)
+        crown.item.rotate[axis] =
+          (crown.node.options.rotate?.[axis] ?? 0) + pose.crown * lean;
+    }
+    const mouth = pose.mouth > 0.5 ? "open" : this.restingMouth;
+    if (mouth !== undefined) this.showVariant("mouth", mouth);
+  }
+
+  private named(name: string) {
+    const node = this.internals.nodesByName.get(name);
+    const item = node && this.items.get(node);
+    return node && item ? { node, item } : undefined;
   }
 
   private createScene(
@@ -578,6 +683,8 @@ class ZdogSpriteRenderer implements SpriteRenderer {
       selected.blush = valueForBlush(geometry.blush);
     else if (expression?.blush !== undefined)
       selected.blush = valueForBlush(expression.blush);
+    this.restingMouth = selected.mouth;
+    this.restingEyes = selected.eyes;
     for (const [channel, variant] of Object.entries(selected)) {
       const item = this.variantItems.get(channel)?.get(variant);
       if (item) item.visible = true;
@@ -692,9 +799,15 @@ class ZdogSpriteRenderer implements SpriteRenderer {
   }
 
   private hasActiveTween(): boolean {
-    return [this.animationTween, this.mouthCycleTimeline, this.entryTween].some(
-      (tween) =>
-        tween !== null && !tween.paused && !tween.completed && !tween.cancelled,
+    return (
+      this.performer.active ||
+      [this.animationTween, this.mouthCycleTimeline, this.entryTween].some(
+        (tween) =>
+          tween !== null &&
+          !tween.paused &&
+          !tween.completed &&
+          !tween.cancelled,
+      )
     );
   }
 

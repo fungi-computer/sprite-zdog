@@ -2,6 +2,7 @@ import type { Renderer } from "@fungi.computer/sprite";
 import * as Effect from "effect/Effect";
 import * as z from "zod";
 import { zdogDocumentSchema } from "./document.js";
+import { facePerformanceSchema, type FacePerformance } from "./performance.js";
 import { createZdogRenderer } from "./zdog-runtime.js";
 
 /** Optional native Zdog adapter. Scene data is decoded before creating the canvas. */
@@ -21,9 +22,11 @@ const renderZdog: Renderer = (context) =>
     if (!view) throw new Error("Zdog avatar requires a browser window");
     let frame: number | undefined;
     let paused = true;
+    // Off screen, a face draws nothing: a layout that hides its bar pays zero.
+    let onScreen = true;
     let destroyed = false;
     const schedule = () => {
-      if (paused || destroyed || frame !== undefined) return;
+      if (paused || !onScreen || destroyed || frame !== undefined) return;
       frame = view.requestAnimationFrame((time) => {
         frame = undefined;
         if (native.tick(time)) schedule();
@@ -34,7 +37,7 @@ const renderZdog: Renderer = (context) =>
     // resize causes, is drawn at once as one still frame.
     const invalidate = () => {
       if (destroyed) return;
-      if (paused) native.renderStill();
+      if (paused || !onScreen) native.renderStill();
       else schedule();
     };
     const native = yield* Effect.acquireRelease(
@@ -51,9 +54,27 @@ const renderZdog: Renderer = (context) =>
           native.destroy();
         }),
     );
+    const rest = () => {
+      const still = paused || !onScreen;
+      native.pause(still);
+      if (still && frame !== undefined) {
+        view.cancelAnimationFrame(frame);
+        frame = undefined;
+      }
+      invalidate();
+    };
+    const observer =
+      "IntersectionObserver" in view
+        ? new view.IntersectionObserver((entries) => {
+            onScreen = entries.at(-1)?.isIntersecting ?? onScreen;
+            rest();
+          })
+        : undefined;
+    observer?.observe(canvas);
     yield* Effect.addFinalizer(() =>
       Effect.sync(() => {
         destroyed = true;
+        observer?.disconnect();
         if (frame !== undefined) view.cancelAnimationFrame(frame);
       }),
     );
@@ -61,6 +82,8 @@ const renderZdog: Renderer = (context) =>
     let controlled = false;
     let presentationKey: string | undefined;
     let paletteKey: string | undefined;
+    let performed: unknown;
+    let performance: FacePerformance | undefined;
     return {
       activities: [
         "idle",
@@ -95,9 +118,23 @@ const renderZdog: Renderer = (context) =>
           presentation.activity,
           expression,
         ]);
-        if (nextPresentation !== presentationKey) {
-          native.present({ activity: presentation.activity, expression });
+        const nextPerformance = presentation.performance;
+        if (nextPerformance !== performed)
+          performance =
+            nextPerformance === undefined
+              ? undefined
+              : facePerformanceSchema.parse(nextPerformance);
+        if (
+          nextPresentation !== presentationKey ||
+          nextPerformance !== performed
+        ) {
+          native.present({
+            activity: presentation.activity,
+            expression,
+            performance,
+          });
           presentationKey = nextPresentation;
+          performed = nextPerformance;
         }
         controlled = presentation.timeMs !== undefined;
         if (presentation.timeMs !== undefined) native.seek(presentation.timeMs);
@@ -105,12 +142,7 @@ const renderZdog: Renderer = (context) =>
       },
       pause(value) {
         paused = controlled || value;
-        native.pause(paused);
-        if (paused && frame !== undefined) {
-          view.cancelAnimationFrame(frame);
-          frame = undefined;
-        }
-        invalidate();
+        rest();
       },
     };
   });

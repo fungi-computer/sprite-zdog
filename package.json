@@ -1,6 +1,6 @@
 {
   "name": "@fungi.computer/sprite-zdog",
-  "version": "0.3.8",
+  "version": "0.4.0",
   "author": "Levi <levi@technomancy.dev>",
   "description": "Optional Zdog avatar renderer and portable scene authoring",
   "type": "module",
@@ -57,6 +57,10 @@
     "./avatar": {
       "types": "./dist/avatar.d.ts",
       "import": "./dist/avatar.js"
+    },
+    "./performance": {
+      "types": "./dist/performance.d.ts",
+      "import": "./dist/performance.js"
     }
   },
   "files": [

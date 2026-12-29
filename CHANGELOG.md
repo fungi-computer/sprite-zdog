@@ -1,5 +1,14 @@
 # @fungi.computer/sprite-zdog
 
+## 0.4.0
+
+### Minor Changes
+
+- Changes since 0.3.8:
+
+  - feat(tourtois): make the working face read at a glance
+  - feat(tourtois): give the top bar's face small, calm gestures
+
 ## 0.3.8
 
 ### Patch Changes

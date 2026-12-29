@@ -134,6 +134,27 @@ character controls and expressions, rather than checking only the envelope.
 `memberAvatarSchema` validates the strict `{avatar, agentColors}` preference;
 `defaultMemberAvatar` supplies the uncustomized mushroom with colour shift on.
 
+### Direct a face's motion
+
+A presentation's `performance` can hold a small pose and play one short gesture
+over it. While it is set, it owns the motion: the activity's loop and the
+expression's hop are off. Distances are in scene units, so a gesture grows and
+shrinks with the size the face is drawn at.
+
+```tsx
+import type { FacePerformance } from "@fungi.computer/sprite-zdog/performance";
+
+const glance: FacePerformance = {
+  hold: "work",
+  gesture: { name: "glance", mirror: false },
+};
+// <Sprite src={{ local: "mushroom" }} performance={glance} />
+```
+
+A gesture plays once for each new object, so keep the reference stable. The host
+decides when one is due; `gestureDurationMs` says how long it takes. A paused
+face, or one for a person who asked for less motion, shows its held pose alone.
+
 ## API reference
 
 See the generated [package API](docs/api/README.md),

@@ -46,6 +46,7 @@ declare module "zdog" {
   export class SceneObject {
     public readonly translate: Vector;
     public readonly rotate: Vector;
+    public readonly scale: Vector;
     public visible: boolean;
     public color: string | boolean | undefined;
     public backface: string | boolean | undefined;
@@ -82,6 +83,11 @@ declare module "zdog" {
   export class Illustration extends Group {
     public readonly ctx: CanvasRenderingContext2D | null;
     public zoom: number;
+    public onPrerender: (
+      context: CanvasRenderingContext2D,
+      width: number,
+      height: number,
+    ) => void;
     public constructor(options: {
       element: HTMLCanvasElement;
       resize?: boolean;
